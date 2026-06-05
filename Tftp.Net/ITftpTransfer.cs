@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -47,6 +47,11 @@ namespace Tftp.Net
         /// Transfer blocksize. Set this member to control the TFTP blocksize option (RFC 2349).
         /// </summary>
         int BlockSize { get; set; }
+        
+        /// <summary>
+        /// Transfer window size. Set this member to control the TFTP window size option (RFC 7440).
+        /// </summary>
+        int WindowSize { get; set; }
 
         /// <summary>
         /// Timeout after which commands are sent again.

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,14 +20,17 @@ namespace Tftp.Net.Transfer
         public bool IncludesTransferSizeOption = false;
         public long TransferSize = 0;
 
+        public bool IncludesWindowSizeOption = false;
+        public int WindowSize = 1;
+
         public static TransferOptionSet NewDefaultSet()
         {
-            return new TransferOptionSet() { IncludesBlockSizeOption = true, IncludesTimeoutOption = true, IncludesTransferSizeOption = true };
+            return new TransferOptionSet() { IncludesBlockSizeOption = true, IncludesTimeoutOption = true, IncludesTransferSizeOption = true, IncludesWindowSizeOption = true };
         }
 
         public static TransferOptionSet NewEmptySet()
         {
-            return new TransferOptionSet() { IncludesBlockSizeOption = false, IncludesTimeoutOption = false, IncludesTransferSizeOption = false };
+            return new TransferOptionSet() { IncludesBlockSizeOption = false, IncludesTimeoutOption = false, IncludesTransferSizeOption = false, IncludesWindowSizeOption = false };
         }
 
         private TransferOptionSet()
@@ -36,7 +39,7 @@ namespace Tftp.Net.Transfer
 
         public TransferOptionSet(IEnumerable<TransferOption> options)
         {
-            IncludesBlockSizeOption = IncludesTimeoutOption = IncludesTransferSizeOption = false;
+            IncludesBlockSizeOption = IncludesTimeoutOption = IncludesTransferSizeOption = IncludesWindowSizeOption = false;
 
             foreach (TransferOption option in options)
             {
@@ -59,6 +62,10 @@ namespace Tftp.Net.Transfer
                 case "tsize":
                     IncludesTransferSizeOption = ParseTransferSizeOption(option.Value);
                     break;
+
+                case "windowsize":
+                    IncludesWindowSizeOption = ParseWindowSizeOption(option.Value);
+                    break;
             }
         }
 
@@ -73,6 +80,9 @@ namespace Tftp.Net.Transfer
 
             if (IncludesTransferSizeOption)
                 result.Add(new TransferOption("tsize", TransferSize.ToString()));
+
+            if (IncludesWindowSizeOption)
+                result.Add(new TransferOption("windowsize", WindowSize.ToString()));
 
             return result;
         }
@@ -107,6 +117,20 @@ namespace Tftp.Net.Transfer
                 return false;
 
             BlockSize = blockSize;
+            return true;
+        }
+
+        private bool ParseWindowSizeOption(string value)
+        {
+            int windowSize;
+            if (!int.TryParse(value, out windowSize))
+                return false;
+
+            //Only accept window sizes in the range [1, 65535]
+            if (windowSize < 1 || windowSize > 65535)
+                return false;
+
+            WindowSize = windowSize;
             return true;
         }
     }

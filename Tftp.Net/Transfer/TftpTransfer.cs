@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -111,6 +111,9 @@ namespace Tftp.Net.Transfer
 
             if (!NegotiatedOptions.IncludesTimeoutOption)
                 NegotiatedOptions.Timeout = TransferOptionSet.DEFAULT_TIMEOUT_SECS;
+
+            if (!NegotiatedOptions.IncludesWindowSizeOption)
+                NegotiatedOptions.WindowSize = 1;
         }
 
         public override string ToString()
@@ -158,6 +161,12 @@ namespace Tftp.Net.Transfer
         {
             get { return NegotiatedOptions != null ? NegotiatedOptions.BlockSize : ProposedOptions.BlockSize; }
             set { ThrowExceptionIfTransferAlreadyStarted(); ProposedOptions.BlockSize = value; }
+        }
+
+        public virtual int WindowSize
+        {
+            get { return NegotiatedOptions != null ? NegotiatedOptions.WindowSize : ProposedOptions.WindowSize; }
+            set { ThrowExceptionIfTransferAlreadyStarted(); ProposedOptions.WindowSize = value; }
         }
 
         private BlockCounterWrapAround wrapping = BlockCounterWrapAround.ToZero;

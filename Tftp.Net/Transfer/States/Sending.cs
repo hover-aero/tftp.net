@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -9,37 +9,70 @@ namespace Tftp.Net.Transfer.States
 {
     class Sending : StateThatExpectsMessagesFromDefaultEndPoint
     {
-        private byte[] lastData;
-        private ushort lastBlockNumber;
-        private long bytesSent = 0;
+        private class SentPacket
+        {
+            public ushort BlockNumber { get; set; }
+            public byte[] Data { get; set; }
+            public ITftpCommand Command { get; set; }
+        }
+
+        private readonly List<SentPacket> window = new List<SentPacket>();
+        private ushort lastBlockNumber = 0;
+        private long bytesAcknowledged = 0;
         private bool lastPacketWasSent = false;
 
         public override void OnStateEnter()
         {
             base.OnStateEnter();
-            lastData = new byte[Context.BlockSize];
- 	        SendNextPacket(1);
+            
+            int windowSize = Context.NegotiatedOptions != null ? Context.NegotiatedOptions.WindowSize : 1;
+            while (window.Count < windowSize && !lastPacketWasSent)
+            {
+                ushort nextBlock = (window.Count == 0) ? (ushort)1 : Context.BlockCounterWrapping.CalculateNextBlockNumber(lastBlockNumber);
+                SendNextPacket(nextBlock);
+            }
+            ResetTimeout();
         }
 
         public override void OnAcknowledgement(Acknowledgement command)
         {
-            //Drop acknowledgments for other packets than the previous one
-            if (command.BlockNumber != lastBlockNumber)
+            int index = -1;
+            for (int i = 0; i < window.Count; i++)
+            {
+                if (window[i].BlockNumber == command.BlockNumber)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index == -1)
                 return;
 
-            //Notify our observers about our progress
-            bytesSent += lastData.Length;
-            Context.RaiseOnProgress(bytesSent);
-
-            if (lastPacketWasSent)
+            long newlyAcknowledged = 0;
+            for (int i = 0; i <= index; i++)
             {
-                //We're done here
+                newlyAcknowledged += window[i].Data.Length;
+            }
+            bytesAcknowledged += newlyAcknowledged;
+            Context.RaiseOnProgress(bytesAcknowledged);
+
+            window.RemoveRange(0, index + 1);
+
+            if (lastPacketWasSent && window.Count == 0)
+            {
                 Context.RaiseOnFinished();
                 Context.SetState(new Closed());
             }
             else
             {
-                SendNextPacket(Context.BlockCounterWrapping.CalculateNextBlockNumber(lastBlockNumber));
+                int windowSize = Context.NegotiatedOptions != null ? Context.NegotiatedOptions.WindowSize : 1;
+                while (window.Count < windowSize && !lastPacketWasSent)
+                {
+                    ushort nextBlock = Context.BlockCounterWrapping.CalculateNextBlockNumber(lastBlockNumber);
+                    SendNextPacket(nextBlock);
+                }
+                ResetTimeout();
             }
         }
 
@@ -53,24 +86,35 @@ namespace Tftp.Net.Transfer.States
             Context.SetState(new CancelledByUser(reason));
         }
 
+        protected override void HandleTimeout()
+        {
+            TftpTrace.Trace("Windowed retransmission.", Context);
+            foreach (var packet in window)
+            {
+                Context.GetConnection().Send(packet.Command);
+            }
+        }
+
         #region Helper Methods
         private void SendNextPacket(ushort blockNumber)
         {
             if (Context.InputOutputStream == null)
                 return;
 
-            int packetLength = Context.InputOutputStream.Read(lastData, 0, lastData.Length);
+            byte[] data = new byte[Context.BlockSize];
+            int packetLength = Context.InputOutputStream.Read(data, 0, data.Length);
             lastBlockNumber = blockNumber;
 
-            if (packetLength != lastData.Length)
+            if (packetLength != data.Length)
             {
-                //This means we just sent the last packet
                 lastPacketWasSent = true;
-                Array.Resize(ref lastData, packetLength);
+                Array.Resize(ref data, packetLength);
             }
 
-            ITftpCommand dataCommand = new Data(blockNumber, lastData);
-            SendAndRepeat(dataCommand);
+            ITftpCommand dataCommand = new Data(blockNumber, data);
+            Context.GetConnection().Send(dataCommand);
+
+            window.Add(new SentPacket { BlockNumber = blockNumber, Data = data, Command = dataCommand });
         }
 
         #endregion
