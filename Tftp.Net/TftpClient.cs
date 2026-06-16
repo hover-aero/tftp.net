@@ -17,7 +17,7 @@ namespace Tftp.Net
     {
         private const int DEFAULT_SERVER_PORT = 69;
         private readonly IPEndPoint remoteAddress;
-        private readonly IPAddress _listenAddress;
+        private readonly IPAddress listenAddress;
 
         /// <summary>
         /// Default constructor.
@@ -27,7 +27,7 @@ namespace Tftp.Net
         public TftpClient(IPEndPoint remoteAddress, IPAddress listenAddress)
         {
             this.remoteAddress = remoteAddress;
-            _listenAddress = listenAddress;
+            this.listenAddress = listenAddress;
         }
 
         /// <summary>
@@ -71,7 +71,7 @@ namespace Tftp.Net
                 throw new ArgumentException("Could not convert '" + host + "' to an IPv4 address.", "host");
 
             this.remoteAddress = new IPEndPoint(ip, port);
-            this._listenAddress = IPAddress.Any;
+            this.listenAddress = IPAddress.Any;
         }
 
         /// <summary>
@@ -80,7 +80,7 @@ namespace Tftp.Net
         /// </summary>
         public ITftpTransfer Download(String filename)
         {
-            ITransferChannel channel = TransferChannelFactory.CreateConnection(remoteAddress, localAddress: _listenAddress);
+            ITransferChannel channel = TransferChannelFactory.CreateConnection(remoteAddress, localAddress: listenAddress);
             return new RemoteReadTransfer(channel, filename);
         }
 
@@ -90,7 +90,7 @@ namespace Tftp.Net
         /// </summary>
         public ITftpTransfer Upload(String filename)
         {
-            ITransferChannel channel = TransferChannelFactory.CreateConnection(remoteAddress, localAddress: _listenAddress);
+            ITransferChannel channel = TransferChannelFactory.CreateConnection(remoteAddress, localAddress: listenAddress);
             return new RemoteWriteTransfer(channel, filename);
         }
     }
