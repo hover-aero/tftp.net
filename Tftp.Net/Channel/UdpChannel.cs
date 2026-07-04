@@ -19,9 +19,23 @@ namespace Tftp.Net.Channel
         private readonly CommandSerializer serializer = new CommandSerializer();
         private readonly CommandParser parser = new CommandParser();
 
+        // Comfortably covers a full windowed TFTP burst (e.g. window=100 at a
+        // ~1432 byte blksize is ~140KB of payload, more once the kernel's
+        // per-datagram socket buffer accounting overhead is added) sitting in
+        // the kernel's UDP receive queue between one BeginReceive callback
+        // finishing (which runs the TFTP command parser and the transfer's
+        // on-data handler synchronously before the next BeginReceive is
+        // posted) and the next one being able to drain it. The OS default
+        // (net.core.rmem_default on Linux, typically ~208KB) is smaller than
+        // that, so a fast back-to-back burst can overflow it and silently
+        // drop datagrams that never reach this process at all -- indistinguishable
+        // on the wire from packet loss, but entirely on the receive side.
+        private const int ReceiveBufferSizeBytes = 4 * 1024 * 1024;
+
         public UdpChannel(UdpClient client)
         {
             this.client = client;
+            this.client.Client.ReceiveBufferSize = ReceiveBufferSizeBytes;
             this.endpoint = null;
         }
 
