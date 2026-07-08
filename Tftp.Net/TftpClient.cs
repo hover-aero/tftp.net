@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -21,6 +21,15 @@ namespace Tftp.Net
 
         /// <summary>
         /// Default constructor.
+        /// </summary>
+        /// <param name="remoteAddress">Address of the server that you would like to connect to.</param>
+        public TftpClient(IPEndPoint remoteAddress)
+            : this(remoteAddress, IPAddress.Any)
+        {
+        }
+
+        /// <summary>
+        /// Default constructor with local bind address.
         /// </summary>
         /// <param name="remoteAddress">Address of the server that you would like to connect to.</param>
         /// <param name="listenAddress">Local IP address to be used when socket binding.</param>
