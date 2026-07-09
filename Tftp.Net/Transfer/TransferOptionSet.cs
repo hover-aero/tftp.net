@@ -21,7 +21,7 @@ namespace Tftp.Net.Transfer
         public long TransferSize = 0;
 
         public bool IncludesWindowSizeOption = false;
-        public int WindowSize = 1;
+        public int WindowSize = 100;
 
         public static TransferOptionSet NewDefaultSet()
         {
